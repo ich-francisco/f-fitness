@@ -1,0 +1,15 @@
+{
+  "name": "f-fitness-seed",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Povoa a coleção `exercise` do Firestore do F Fitness",
+  "type": "module",
+  "scripts": {
+    "validate": "node seed_exercises.js --validate",
+    "seed:dry": "node seed_exercises.js --dry-run",
+    "seed": "node seed_exercises.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.0.0"
+  }
+}

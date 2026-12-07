@@ -1,0 +1,208 @@
+rules_version = '2';
+
+// F Fitness — regras de segurança do Cloud Firestore
+//
+// exercise/{exerciseId}               catálogo global (somente leitura autenticada)
+// user/{uid}                          perfil do usuário autenticado
+// user/{uid}/workout_lists/{listId}   fichas de treino do usuário
+// user/{uid}/sessions/{sessionId}     histórico imutável de treinos concluídos
+//
+// A senha NÃO é gravada no Firestore: ela é gerenciada exclusivamente pelo Firebase Auth.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- Funções auxiliares ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function isNonEmptyString(value, maxLen) {
+      return value is string && value.size() > 0 && value.size() <= maxLen;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || data[field] == null
+        || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function matchesAuthEmail(email) {
+      return email is string
+        && email.size() <= 254
+        && (
+          !('email' in request.auth.token)
+          || request.auth.token.email == null
+          || email == request.auth.token.email
+        );
+    }
+
+    function isValidPhotoUrl(data) {
+      return !('photoUrl' in data)
+        || data.photoUrl == null
+        || (data.photoUrl is string
+            && data.photoUrl.size() <= 2048
+            && data.photoUrl.matches('^https://[^\\s]+$'))
+        || (data.photoUrl is string
+            && data.photoUrl.size() <= 150000
+            && data.photoUrl.matches('^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    // ---------- Catálogo de exercícios ----------
+    // Escrita somente pelo script de seed (Admin SDK).
+    match /exercise/{exerciseId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    // ---------- Usuário ----------
+    match /user/{uid} {
+      function isValidUser() {
+        let data = incoming();
+        return data.keys().hasOnly(['name', 'email', 'photoUrl', 'provider', 'createdAt'])
+          && isNonEmptyString(data.name, 120)
+          && matchesAuthEmail(data.email)
+          && isValidPhotoUrl(data)
+          && data.provider in ['password', 'google', 'apple']
+          && data.createdAt is timestamp;
+      }
+
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUser();
+      allow update: if isOwner(uid) && isValidUser()
+        && incoming().createdAt == resource.data.createdAt
+        && incoming().provider == resource.data.provider;
+      allow delete: if isOwner(uid);
+
+      // ---------- Fichas de treino ----------
+      match /workout_lists/{listId} {
+        function isValidExercise(e) {
+          return e is map
+            && e.keys().hasOnly([
+              'id', 'exerciseId', 'name', 'muscleGroup', 'muscle',
+              'loadKg', 'sets', 'reps', 'order'
+            ])
+            && isNonEmptyString(e.id, 64)
+            && isNonEmptyString(e.exerciseId, 128)
+            && isNonEmptyString(e.name, 120)
+            && isOptionalString(e, 'muscleGroup', 80)
+            && isOptionalString(e, 'muscle', 80)
+            && e.loadKg is number && e.loadKg >= 0 && e.loadKg <= 1000
+            && e.sets is int && e.sets > 0 && e.sets <= 50
+            && e.reps is int && e.reps > 0 && e.reps <= 500
+            && e.order is int && e.order >= 0 && e.order <= 50;
+        }
+
+        function areAllExercisesValid(items) {
+          let n = items.size();
+          return n >= 1 && n <= 25
+            && isValidExercise(items[0])
+            && (n <= 1 || isValidExercise(items[1]))
+            && (n <= 2 || isValidExercise(items[2]))
+            && (n <= 3 || isValidExercise(items[3]))
+            && (n <= 4 || isValidExercise(items[4]))
+            && (n <= 5 || isValidExercise(items[5]))
+            && (n <= 6 || isValidExercise(items[6]))
+            && (n <= 7 || isValidExercise(items[7]))
+            && (n <= 8 || isValidExercise(items[8]))
+            && (n <= 9 || isValidExercise(items[9]))
+            && (n <= 10 || isValidExercise(items[10]))
+            && (n <= 11 || isValidExercise(items[11]))
+            && (n <= 12 || isValidExercise(items[12]))
+            && (n <= 13 || isValidExercise(items[13]))
+            && (n <= 14 || isValidExercise(items[14]))
+            && (n <= 15 || isValidExercise(items[15]))
+            && (n <= 16 || isValidExercise(items[16]))
+            && (n <= 17 || isValidExercise(items[17]))
+            && (n <= 18 || isValidExercise(items[18]))
+            && (n <= 19 || isValidExercise(items[19]))
+            && (n <= 20 || isValidExercise(items[20]))
+            && (n <= 21 || isValidExercise(items[21]))
+            && (n <= 22 || isValidExercise(items[22]))
+            && (n <= 23 || isValidExercise(items[23]))
+            && (n <= 24 || isValidExercise(items[24]));
+        }
+
+        function isValidList() {
+          let data = incoming();
+          return data.keys().hasOnly(['name', 'colorValue', 'order', 'exercises', 'createdAt', 'updatedAt'])
+            && isNonEmptyString(data.name, 60)
+            && data.colorValue is int
+            && data.order is int && data.order >= 0 && data.order <= 1000
+            && data.exercises is list
+            && areAllExercisesValid(data.exercises)
+            && data.createdAt is timestamp
+            && data.updatedAt is timestamp;
+        }
+
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidList();
+        allow update: if isOwner(uid) && isValidList()
+          && incoming().createdAt == resource.data.createdAt;
+        allow delete: if isOwner(uid);
+      }
+
+      // ---------- Treinos concluídos ----------
+      match /sessions/{sessionId} {
+        function areCompletedIdsValid(ids) {
+          let n = ids.size();
+          return n <= 25
+            && (n <= 0 || isNonEmptyString(ids[0], 64))
+            && (n <= 1 || isNonEmptyString(ids[1], 64))
+            && (n <= 2 || isNonEmptyString(ids[2], 64))
+            && (n <= 3 || isNonEmptyString(ids[3], 64))
+            && (n <= 4 || isNonEmptyString(ids[4], 64))
+            && (n <= 5 || isNonEmptyString(ids[5], 64))
+            && (n <= 6 || isNonEmptyString(ids[6], 64))
+            && (n <= 7 || isNonEmptyString(ids[7], 64))
+            && (n <= 8 || isNonEmptyString(ids[8], 64))
+            && (n <= 9 || isNonEmptyString(ids[9], 64))
+            && (n <= 10 || isNonEmptyString(ids[10], 64))
+            && (n <= 11 || isNonEmptyString(ids[11], 64))
+            && (n <= 12 || isNonEmptyString(ids[12], 64))
+            && (n <= 13 || isNonEmptyString(ids[13], 64))
+            && (n <= 14 || isNonEmptyString(ids[14], 64))
+            && (n <= 15 || isNonEmptyString(ids[15], 64))
+            && (n <= 16 || isNonEmptyString(ids[16], 64))
+            && (n <= 17 || isNonEmptyString(ids[17], 64))
+            && (n <= 18 || isNonEmptyString(ids[18], 64))
+            && (n <= 19 || isNonEmptyString(ids[19], 64))
+            && (n <= 20 || isNonEmptyString(ids[20], 64))
+            && (n <= 21 || isNonEmptyString(ids[21], 64))
+            && (n <= 22 || isNonEmptyString(ids[22], 64))
+            && (n <= 23 || isNonEmptyString(ids[23], 64))
+            && (n <= 24 || isNonEmptyString(ids[24], 64));
+        }
+
+        function isValidSession() {
+          let data = incoming();
+          return data.keys().hasOnly([
+              'listId', 'listName', 'colorValue', 'date',
+              'completedExerciseIds', 'totalExercises', 'completedAt'
+            ])
+            && isNonEmptyString(data.listId, 64)
+            && isNonEmptyString(data.listName, 60)
+            && data.colorValue is int
+            && data.date is timestamp
+            && data.totalExercises is int && data.totalExercises >= 0 && data.totalExercises <= 25
+            && data.completedExerciseIds is list
+            && data.completedExerciseIds.size() <= data.totalExercises
+            && areCompletedIdsValid(data.completedExerciseIds)
+            && data.completedAt is timestamp;
+        }
+
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid) && isValidSession();
+        allow update: if false; // histórico imutável
+        allow delete: if isOwner(uid);
+      }
+    }
+  }
+}

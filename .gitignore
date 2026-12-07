@@ -1,0 +1,75 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+/android/.kotlin/
+
+# Widget Preview related
+.widget_preview/
+
+# Variáveis de ambiente e defines locais
+.env
+.env.*
+!.env.example
+dart_defines.json
+*.local.json
+
+# Chaves privadas, certificados e credenciais sensíveis
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*service-account*.json
+*firebase-adminsdk*.json
+*credentials*.json
+
+# Configurações locais de projeto Firebase (repositório público)
+/firebase.json
+firebase/.firebaserc
+android/app/google-services.json
+ios/Runner/GoogleService-Info.plist
+macos/Runner/GoogleService-Info.plist
+
+# Firebase seed / logs / cache
+firebase/seed/node_modules/
+firebase/seed/service-account.json
+firebase/**/*-debug.log
+firebase/.firebase/
